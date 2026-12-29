@@ -204,7 +204,7 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Refused or failed requests",
+      "title": "Refused or failed",
       "description": "Card and message requests that ended in an error, such as callers refused with 403.",
       "datasource": {
         "type": "prometheus",
