@@ -43,7 +43,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(a2a_message_send_total{binding=\"north_a2a_proxy\"}) + sum(a2a_message_stream_total{binding=\"north_a2a_proxy\"}) or vector(0)",
+          "expr": "sum(a2a_messages_send_total{binding=\"north_a2a_proxy\"}) + sum(a2a_messages_stream_total{binding=\"north_a2a_proxy\"}) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false
@@ -103,7 +103,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(a2a_task_completed_total{binding=\"north_a2a_proxy\"}) or vector(0)",
+          "expr": "sum(a2a_tasks_state_completed_total{binding=\"north_a2a_proxy\"}) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false
@@ -163,7 +163,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(a2a_task_failed_total{binding=\"north_a2a_proxy\"}) + sum(a2a_task_rejected_total{binding=\"north_a2a_proxy\"}) or vector(0)",
+          "expr": "sum(a2a_tasks_state_failed_total{binding=\"north_a2a_proxy\"}) + sum(a2a_tasks_state_rejected_total{binding=\"north_a2a_proxy\"}) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false
@@ -204,8 +204,8 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Denied callers",
-      "description": "Requests refused with 401 or 403 before reaching an agent.",
+      "title": "Refused or failed requests",
+      "description": "Card and message requests that ended in an error, such as callers refused with 403.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -223,7 +223,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(a2a_reset_bearer_total{binding=\"north_a2a_server\"}) or vector(0)",
+          "expr": "sum({__name__=~\"a2a_(messages_(send|stream)|agent_cards_get)_total\",binding=\"north_a2a_server\",outcome=\"error\"}) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false
@@ -283,7 +283,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(a2a_push_config_create_total{binding=\"north_a2a_server\",outcome=\"ok\"}) or vector(0)",
+          "expr": "sum(a2a_tasks_push_configs_create_total{binding=\"north_a2a_server\",outcome=\"ok\"}) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false
@@ -342,7 +342,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(a2a_task_canceled_total{binding=\"north_a2a_proxy\"}) or vector(0)",
+          "expr": "sum(a2a_tasks_state_canceled_total{binding=\"north_a2a_proxy\"}) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false
@@ -401,7 +401,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (agent) ({__name__=~\"a2a_message_(send|stream)_total\",binding=\"north_a2a_proxy\",agent!=\"\"})",
+          "expr": "sum by (agent) ({__name__=~\"a2a_messages_(send|stream)_total\",binding=\"north_a2a_proxy\",agent!=\"\"})",
           "legendFormat": "{{agent}}",
           "instant": true,
           "range": false
@@ -454,19 +454,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(a2a_task_completed_total{binding=\"north_a2a_proxy\"})",
+          "expr": "sum(a2a_tasks_state_completed_total{binding=\"north_a2a_proxy\"})",
           "legendFormat": "completed",
-          "instant": true,
-          "range": false
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(a2a_task_input_required_total{binding=\"north_a2a_proxy\"})",
-          "legendFormat": "input required",
           "instant": true,
           "range": false
         },
@@ -476,7 +465,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(a2a_task_canceled_total{binding=\"north_a2a_proxy\"})",
+          "expr": "sum(a2a_tasks_state_canceled_total{binding=\"north_a2a_proxy\"})",
           "legendFormat": "canceled",
           "instant": true,
           "range": false
@@ -487,7 +476,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(a2a_task_failed_total{binding=\"north_a2a_proxy\"})",
+          "expr": "sum(a2a_tasks_state_failed_total{binding=\"north_a2a_proxy\"})",
           "legendFormat": "failed",
           "instant": true,
           "range": false
@@ -498,7 +487,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(a2a_task_rejected_total{binding=\"north_a2a_proxy\"})",
+          "expr": "sum(a2a_tasks_state_rejected_total{binding=\"north_a2a_proxy\"})",
           "legendFormat": "rejected",
           "instant": true,
           "range": false
@@ -551,7 +540,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, agent) (rate({__name__=~\"a2a_message_(send|stream)_duration_milliseconds_bucket\",binding=\"north_a2a_proxy\",agent!=\"\"}[1m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, agent) (rate({__name__=~\"a2a_messages_(send|stream)_duration_milliseconds_bucket\",binding=\"north_a2a_proxy\",agent!=\"\"}[1m])))",
           "legendFormat": "{{agent}}",
           "instant": false,
           "range": true
@@ -660,7 +649,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (agent) (rate({__name__=~\"a2a_message_(send|stream)_total\",binding=\"north_a2a_proxy\",agent!=\"\"}[1m]))",
+          "expr": "sum by (agent) (rate({__name__=~\"a2a_messages_(send|stream)_total\",binding=\"north_a2a_proxy\",agent!=\"\"}[1m]))",
           "legendFormat": "{{agent}}",
           "instant": false,
           "range": true

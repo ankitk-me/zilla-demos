@@ -209,8 +209,8 @@ with gr.Blocks(title="Zilla A2A Gateway") as demo:
                     meta = gr.Markdown()
 
         with gr.Tab("Push", id="push"):
-            gr.Markdown("Start a long-running task, then register a webhook for it. Zilla follows the task and "
-                        "posts every update to the webhook, so the caller holds no connection open.")
+            gr.Markdown("Start a long-running task, then register a webhook for it. The agent posts every update to "
+                        "Zilla, and Zilla forwards it to the webhook, so the caller holds no connection open.")
             watch_prompt = gr.Textbox(label="Message to the weather agent", value="Alert me if it rains in Lisbon on Friday")
             with gr.Row():
                 watch_button = gr.Button("Start task and register webhook", variant="primary")

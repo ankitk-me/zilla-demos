@@ -12,35 +12,40 @@ guards:
           e: AQAB
           alg: RS256
           kid: example
-  # Part 2 (Zilla Plus): Teams
-  # authn_teams:
-  #   type: jwt
-  #   options:
-  #     issuer: https://api.botframework.com
-  #     audience: ${{env.TEAMS_APP_ID}}
-  #     keys: https://login.botframework.com/v1/.well-known/keys
-  #     attributes:
-  #       serviceUrl: serviceurl
-  # authn_sso:
-  #   type: jwt
-  #   options:
-  #     issuer: https://login.microsoftonline.com/${{env.TEAMS_TENANT_ID}}/v2.0
-  #     audience: ${{env.TEAMS_APP_ID}}
-  #     keys: https://login.microsoftonline.com/${{env.TEAMS_TENANT_ID}}/discovery/v2.0/keys
-  # weather_obo:
-  #   type: oauth
-  #   store: chat_store
-  #   options:
-  #     grant: jwt-bearer
-  #     endpoint: https://login.microsoftonline.com/${{env.TEAMS_TENANT_ID}}/oauth2/v2.0/token
-  #     scope: api://${{env.WEATHER_APP_ID}}/access_as_user
-  #     via: "${guarded['authn_sso'].credentials}"
-  #     client-authentication: client-secret-post
-  #     credentials:
-  #       client-id: ${{env.TEAMS_APP_ID}}
-  #       client-secret: ${{env.TEAMS_APP_SECRET}}
-  #     parameters:
-  #       requested_token_use: on_behalf_of
+  authn_sso:
+    type: azure-ad
+    options:
+      issuer: ${{env.TEAMS_TENANT_ID}}
+      audience: ${{env.TEAMS_APP_ID}}
+  slack_bot:
+    type: inline
+    options:
+      credentials: ${{env.SLACK_BOT_TOKEN}}
+  teams_connector:
+    type: oauth
+    store: chat_store
+    options:
+      grant: client-credentials
+      endpoint: https://login.microsoftonline.com/${{env.TEAMS_TENANT_ID}}/oauth2/v2.0/token
+      scope: https://api.botframework.com/.default
+      client-authentication: client-secret-post
+      credentials:
+        client-id: ${{env.TEAMS_APP_ID}}
+        client-secret: ${{env.TEAMS_APP_SECRET}}
+  weather_obo:
+    type: oauth
+    store: chat_store
+    options:
+      grant: jwt-bearer
+      endpoint: https://login.microsoftonline.com/${{env.TEAMS_TENANT_ID}}/oauth2/v2.0/token
+      scope: api://${{env.WEATHER_APP_ID}}/access_as_user
+      via: "${guarded['authn_sso'].credentials}"
+      client-authentication: client-secret-post
+      credentials:
+        client-id: ${{env.TEAMS_APP_ID}}
+        client-secret: ${{env.TEAMS_APP_SECRET}}
+      parameters:
+        requested_token_use: on_behalf_of
 stores:
   card_store:
     type: memory
@@ -50,9 +55,8 @@ stores:
     type: memory
   agent_push_store:
     type: memory
-  # Part 2 (Zilla Plus)
-  # chat_store:
-  #   type: memory
+  chat_store:
+    type: memory
 catalogs:
   spec_catalog:
     type: filesystem
@@ -77,8 +81,7 @@ bindings:
       port:
         - 7118
         - 7117
-        # Part 2 (Zilla Plus)
-        # - 7119
+        - 7119
     routes:
       - when:
           - port: 7118
@@ -86,10 +89,9 @@ bindings:
       - when:
           - port: 7117
         exit: north_http_server_agui
-      # Part 2 (Zilla Plus)
-      # - when:
-      #     - port: 7119
-      #   exit: north_http_server_chat
+      - when:
+          - port: 7119
+        exit: north_http_server_chat
 
   north_http_server_a2a:
     type: http
@@ -216,8 +218,7 @@ bindings:
         authn_jwt:
           credentials: "Bearer {credentials}"
       push:
-        url: http://zilla.examples.dev:7118/a2a/push
-        path: /a2a/push
+        url: http://zilla.examples.dev:7128/push/weather
         store: agent_push_store
     exit: sys:http_client
 
@@ -258,77 +259,81 @@ bindings:
           spec: hotels
         exit: sys:http_client
 
-  # Part 2 (Zilla Plus)
-  # north_http_server_chat:
-  #   type: http
-  #   kind: server
-  #   routes:
-      # Part 2 (Zilla Plus): Slack
-      # - when:
-      #     - headers:
-      #         :path: /slack/events
-      #   exit: north_slack_server
-      # Part 2 (Zilla Plus): Teams
-      # - when:
-      #     - headers:
-      #         :path: /api/messages
-      #   exit: north_teams_server
-  # Part 2 (Zilla Plus): Slack
-  # north_slack_server:
-  #   type: slack-a2a
-  #   kind: server
-  #   options:
-  #     signing:
-  #       secret: ${{env.SLACK_SIGNING_SECRET}}
-  #     credentials:
-  #       token: ${{env.SLACK_BOT_TOKEN}}
-  #     team: ${{env.SLACK_TEAM_ID}}
-  #     api:
-  #       exit: sys:http_client
-  #       authority: slack.com:443
-  #     store: chat_store
-  #   exit: south_a2a_client_slack
-  # south_a2a_client_slack:
-  #   type: a2a
-  #   kind: client
-  #   options:
-  #     server: http://weather-agent:8080/a2a/weather
-  #   exit: sys:http_client
-  # Part 2 (Zilla Plus): Teams
-  # north_teams_server:
-  #   type: msft-teams-a2a
-  #   kind: server
-  #   options:
-  #     credentials:
-  #       client-id: ${{env.TEAMS_APP_ID}}
-  #       client-secret: ${{env.TEAMS_APP_SECRET}}
-  #       tenant: ${{env.TEAMS_TENANT_ID}}
-  #     authority: https://login.microsoftonline.com
-  #     store: chat_store
-  #     connector:
-  #       exit: sys:http_client
-  #     authorization:
-  #       authn_teams:
-  #         credentials: "Bearer {credentials}"
-  #     sso:
-  #       authorization:
-  #         authn_sso:
-  #           credentials: "{credentials}"
-  #   routes:
-  #     - when:
-  #         - conversation: personal
-  #         - conversation: group
-  #         - conversation: channel
-  #       exit: south_a2a_client_teams
-  # south_a2a_client_teams:
-  #   type: a2a
-  #   kind: client
-  #   options:
-  #     server: http://weather-agent-entra:8080/a2a/weather
-  #     authorization:
-  #       weather_obo:
-  #         credentials: "Bearer {credentials}"
-  #   exit: sys:http_client
+  north_http_server_chat:
+    type: http
+    kind: server
+    routes:
+      - when:
+          - headers:
+              :path: /slack/events
+        exit: north_slack_server
+      - when:
+          - headers:
+              :path: /api/messages
+        exit: north_teams_server
+  north_slack_server:
+    type: slack-a2a
+    kind: server
+    options:
+      workspace: ${{env.SLACK_TEAM_ID}}
+      signing:
+        secret: ${{env.SLACK_SIGNING_SECRET}}
+      connector:
+        exit: sys:http_client
+        authorization:
+          slack_bot:
+            credentials: "Bearer {credentials}"
+      store: chat_store
+    exit: south_a2a_client_slack
+  south_a2a_client_slack:
+    type: a2a
+    kind: client
+    options:
+      server: http://weather-agent:8080/a2a/weather
+    exit: sys:http_client
+  north_teams_server:
+    type: msft-teams-a2a
+    kind: server
+    options:
+      application:
+        identifier: api://botid-${{env.TEAMS_APP_ID}}
+        authorization:
+          authn_sso:
+            credentials: "{credentials}"
+      connector:
+        exit: sys:http_client
+        authorization:
+          teams_connector:
+            credentials: "Bearer {credentials}"
+      store: chat_store
+    exit: south_a2a_client_teams
+  south_a2a_client_teams:
+    type: a2a
+    kind: client
+    options:
+      server: http://weather-agent-entra:8080/a2a/weather
+      authorization:
+        weather_obo:
+          credentials: "Bearer {credentials}"
+    exit: sys:http_client
+
+  south_tcp_server_push:
+    type: tcp
+    kind: server
+    options:
+      host: 0.0.0.0
+      port:
+        - 7128
+    exit: south_http_server_push
+  south_http_server_push:
+    type: http
+    kind: server
+    routes:
+      - when:
+          - headers:
+              :authority: zilla.examples.dev:7128
+              :path: /push/weather/*
+        exit: south_a2a_client_weather
 
   south_http_client_push:
     type: http
@@ -339,21 +344,19 @@ bindings:
     kind: client
 telemetry:
   metrics:
-    - a2a.agent.card
-    - a2a.message.send
-    - a2a.message.send.duration
-    - a2a.message.stream
-    - a2a.message.stream.duration
+    - a2a.agent.cards.get
+    - a2a.messages.send
+    - a2a.messages.send.duration
+    - a2a.messages.stream
+    - a2a.messages.stream.duration
     - a2a.tasks.get
     - a2a.tasks.cancel
     - a2a.tasks.subscribe
-    - a2a.push.config.create
-    - a2a.task.completed
-    - a2a.task.failed
-    - a2a.task.canceled
-    - a2a.task.input.required
-    - a2a.task.rejected
-    - a2a.reset.bearer
+    - a2a.tasks.push.configs.create
+    - a2a.tasks.state.completed
+    - a2a.tasks.state.failed
+    - a2a.tasks.state.canceled
+    - a2a.tasks.state.rejected
     - a2a.active.requests
   exporters:
     stdout_logs_exporter:

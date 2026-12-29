@@ -19,20 +19,16 @@ AG-UI frontends.
 Every call carries a JWT, and Zilla checks the `agents:*` scope for each agent on both ports. The agents are small
 scripts with no model behind them, so the demo needs no API keys.
 
-The demo has two parts:
-
-- **Part 1, Zilla (open source):** the agents above, behind one gateway, with JWT checks, discovery, push and AG-UI.
-- **Part 2, Zilla Plus:** the same gateway and the same `zilla.yaml`, upgraded to Zilla Plus, serving the weather
-  agent as a Slack app and as a Microsoft Teams bot.
+The gateway runs on Zilla Plus, which can also serve the weather agent as a [Slack app](#add-slack) and as a
+[Microsoft Teams bot](#add-microsoft-teams).
 
 ## Requirements
 
 - Docker Compose
-- Part 2 only: a Zilla Plus license key, which you can [request here](https://www.aklivity.io/request-demo), and
-  [ngrok](https://ngrok.com), or another tunnel that gives `localhost:7119` a public HTTPS URL
-- Part 2, Slack: a Slack workspace where you can create and install apps
-- Part 2, Teams: a Microsoft 365 tenant where you can upload custom Teams apps, and an Azure subscription that can
-  create an Azure Bot
+- Slack and Teams only: [ngrok](https://ngrok.com), or another tunnel that gives `localhost:7119` a public HTTPS URL
+- Slack only: a Slack workspace where you can create and install apps
+- Teams only: a Microsoft 365 tenant where you can upload custom Teams apps, and an Azure subscription that can create
+  an Azure Bot
 
 ## Setup
 
@@ -45,6 +41,16 @@ docker compose up -d --build --wait
 
 The first start downloads the embedding model for `hotels`, which takes a minute or two.
 
+Zilla Plus starts in evaluation mode, which needs no license key and stops Zilla after 60 minutes. Restart it to start
+another 60 minutes:
+
+```bash
+docker compose restart zilla
+```
+
+To run it for longer, [request a license key](https://www.aklivity.io/request-demo) and set `ZILLA_PLUS_LICENSE_KEY` in
+`.env`.
+
 | Service | URL |
 | --- | --- |
 | Gradio app | <http://localhost:7860> |
@@ -52,11 +58,9 @@ The first start downloads the embedding model for `hotels`, which takes a minute
 | AG-UI | <http://localhost:7117/agents/{agent}> |
 | Grafana | <http://localhost:3000> |
 | Prometheus | <http://localhost:9090> |
-| Slack and Teams (Part 2) | <http://localhost:7119/slack/events>, <http://localhost:7119/api/messages> |
+| Slack and Teams | <http://localhost:7119/slack/events>, <http://localhost:7119/api/messages> |
 
-## Part 1: Zilla
-
-### Walkthrough
+## Walkthrough
 
 Open the Gradio app. The **Caller token** at the top is minted by the app from `private.pem` for each request.
 
@@ -70,15 +74,16 @@ Open the Gradio app. The **Caller token** at the top is minted by the app from `
 4. **Book a flight.** Pick `flights` and send `Book a flight from London to Paris on Friday for Ada Lovelace`. The
    booking comes back as the task's artifact.
 5. **Get a rain alert by push.** On the **Push** tab, send `Alert me if it rains in Lisbon on Friday`. The app
-   registers a webhook for the task, and Zilla posts every task update to it until the task completes.
+   registers a webhook for the task. The agent posts every task update to Zilla, and Zilla forwards it to the webhook
+   until the task completes.
 6. **Cancel a task.** Send the alert again and choose **Cancel task**. The canceled state reaches the webhook too.
 7. **Use an AG-UI frontend.** On the **AG-UI** tab, run `hotels` with `Find a hotel`. The run finishes with an
    `interrupt`. Choose **Resume** with `{"city": "Paris"}` to continue it.
 8. **Switch tokens.** Choose **Partner (weather only)**. `weather` still answers, `flights` and `hotels` are refused
    with `403 insufficient_scope`, and **Agent Cards** shows only the `weather` card. Choose **No token** and every
-   call is refused with `401`.
-9. **Watch it in Grafana.** Open Grafana for requests, latency and task outcomes per agent, denied callers, push
-   registrations, canceled tasks, and every A2A operation.
+   message is refused with `401`.
+9. **Watch it in Grafana.** Open Grafana for requests and latency per agent, task outcomes, refused or failed
+   requests, push registrations, canceled tasks, and every A2A operation.
 
 The **Traffic** tab shows the JSON-RPC exchanged with Zilla for the last call.
 
@@ -128,35 +133,16 @@ curl -N http://localhost:7117/agents/weather \
   -d '{"threadId":"thread-1","runId":"run-1","messages":[{"id":"msg-1","role":"user","content":"What is the weather in Rome on Sunday?"}]}'
 ```
 
-## Part 2: Zilla Plus
+## Slack and Teams
 
-Part 2 runs the same `zilla` service with the same `etc/zilla.yaml`. Only the image changes, and then the Slack and
-Teams parts of the config are uncommented. Zilla Plus adds two bindings that put an A2A agent in a chat app:
-`slack-a2a` answers as a Slack app, and `msft-teams-a2a` answers as a Teams bot. Both stream the weather agent's reply
-into the conversation as it arrives. Add Slack, Teams, or both.
+Zilla Plus adds two bindings that put an A2A agent in a chat app: `slack-a2a` answers as a Slack app, and
+`msft-teams-a2a` answers as a Teams bot. Both are already in `etc/zilla.yaml`, and both stream the weather agent's reply
+into the conversation as it arrives. Add your credentials for Slack, Teams, or both.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".assets/slack_flow.png">
   <img src=".assets/slack_flow_light.png" alt="Slack sends a signed event through the tunnel to Zilla Plus on port 7119, where slack-a2a hands it to the a2a client and on to the weather agent">
 </picture>
-
-### Switch to Zilla Plus
-
-Uncomment these lines in `.env`, copying `.env.example` first if you have no `.env`, and fill them in:
-
-```text
-ZILLA_IMAGE=zilla-plus
-ZILLA_VERSION=2.4.0-rc1
-ZILLA_PLUS_LICENSE_KEY=<your-zilla-plus-license-key>
-```
-
-Then recreate the `zilla` service:
-
-```bash
-docker compose up -d --wait
-```
-
-Zilla restarts on the Zilla Plus image. Every step from Part 1 still works unchanged.
 
 ### Give Zilla a public URL
 
@@ -192,17 +178,13 @@ fixed domain, so the URLs you set in Slack and Azure stay valid when you restart
    SLACK_TEAM_ID=T...
    ```
 
-5. Uncomment the Slack parts of `etc/zilla.yaml`, then recreate the `zilla` service so it reads the new values:
-
-   ```bash
-   awk -v only=Slack '/# Part 2 \(Zilla Plus\)/ {p = ($0 ~ "# Part 2 \\(Zilla Plus\\)(: (" only "))?$"); if (p) next} p && /^ *# / {sub(/# /, ""); print; next} {p = 0; print}' etc/zilla.yaml > zilla.yaml.tmp && cat zilla.yaml.tmp > etc/zilla.yaml && rm zilla.yaml.tmp
-   ```
+5. Recreate the `zilla` service so it reads the new values:
 
    ```bash
    docker compose up -d --wait
    ```
 
-6. Slack checked the request URL when you created the app, before Zilla was serving it. In the app's
+6. Slack checked the request URL when you created the app, before Zilla had its signing secret. In the app's
    **Event Subscriptions**, choose **Retry** next to the request URL. Zilla answers Slack's challenge, and the URL shows
    as verified. Slack doesn't deliver messages sent before this, so send them after.
 
@@ -255,11 +237,7 @@ ID token issued for it.
    WEATHER_APP_ID=<weather-agent client ID>
    ```
 
-5. Uncomment the Teams parts of `etc/zilla.yaml`, then recreate the services:
-
-   ```bash
-   awk -v only=Teams '/# Part 2 \(Zilla Plus\)/ {p = ($0 ~ "# Part 2 \\(Zilla Plus\\)(: (" only "))?$"); if (p) next} p && /^ *# / {sub(/# /, ""); print; next} {p = 0; print}' etc/zilla.yaml > zilla.yaml.tmp && cat zilla.yaml.tmp > etc/zilla.yaml && rm zilla.yaml.tmp
-   ```
+5. Recreate the services so they read the new values:
 
    ```bash
    docker compose up -d --wait
@@ -292,13 +270,13 @@ In a group chat or a channel, mention the app with the same question.
 
 | File | What it holds |
 | --- | --- |
-| `etc/zilla.yaml` | The A2A and AG-UI servers, the agent routes, push, the JWT guard and metrics, and, commented out, the Part 2 Slack and Teams bindings |
+| `etc/zilla.yaml` | The A2A and AG-UI servers, the agent routes, push, the guards, metrics, and the Slack and Teams bindings |
 | `etc/specs/hotels.openapi.yaml` | The hotels REST API, served as the `hotels` agent |
 | `agents/server.mjs` | The `weather` and `flights` agents, configured in `compose.yaml` |
 | `webhook/server.mjs` | The webhook that receives push notifications |
 | `client/` | The Gradio app and command line client |
-| `chat-apps/slack/manifest.yaml` | The Slack app manifest (Part 2) |
-| `chat-apps/teams/` | The Teams app manifest and icons (Part 2) |
+| `chat-apps/slack/manifest.yaml` | The Slack app manifest |
+| `chat-apps/teams/` | The Teams app manifest and icons |
 
 ## Teardown
 

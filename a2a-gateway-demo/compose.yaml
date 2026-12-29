@@ -1,7 +1,7 @@
 name: a2a-gateway-demo
 services:
   zilla:
-    image: ghcr.io/aklivity/${ZILLA_IMAGE:-zilla}:${ZILLA_VERSION:-2.9.0-rc2}
+    image: ghcr.io/aklivity/zilla-plus:${ZILLA_VERSION:-2.4.0-rc3}
     restart: unless-stopped
     hostname: zilla.examples.dev
     ports:
@@ -17,15 +17,14 @@ services:
       start_interval: 250ms
       test: ["CMD", "sh", "-c", "test -f /var/run/zilla/ready"]
     environment:
-      ZILLA_INCUBATOR_ENABLED: "true"
-      ZILLA_PLUS_LICENSE_KEY: ${ZILLA_PLUS_LICENSE_KEY:-}
-      SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:-}
-      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
-      SLACK_TEAM_ID: ${SLACK_TEAM_ID:-}
-      TEAMS_APP_ID: ${TEAMS_APP_ID:-}
-      TEAMS_APP_SECRET: ${TEAMS_APP_SECRET:-}
-      TEAMS_TENANT_ID: ${TEAMS_TENANT_ID:-}
-      WEATHER_APP_ID: ${WEATHER_APP_ID:-}
+      ZILLA_PLUS_LICENSE_KEY: ${ZILLA_PLUS_LICENSE_KEY:-evaluation}
+      SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:-unset}
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-unset}
+      SLACK_TEAM_ID: ${SLACK_TEAM_ID:-unset}
+      TEAMS_APP_ID: ${TEAMS_APP_ID:-unset}
+      TEAMS_APP_SECRET: ${TEAMS_APP_SECRET:-unset}
+      TEAMS_TENANT_ID: ${TEAMS_TENANT_ID:-unset}
+      WEATHER_APP_ID: ${WEATHER_APP_ID:-unset}
       A2A_CARD_CACHE_JWT: eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6ImV4YW1wbGUifQ.eyJhdWQiOiJodHRwczovL2FwaS5leGFtcGxlLmNvbSIsImV4cCI6NDEwMjQ0NDgwMCwiaXNzIjoiaHR0cHM6Ly9hdXRoLmV4YW1wbGUuY29tIiwic2NvcGUiOiJhZ2VudHM6d2VhdGhlciBhZ2VudHM6ZmxpZ2h0cyBhZ2VudHM6aG90ZWxzIiwic3ViIjoiemlsbGEtY2FyZC1jYWNoZSJ9.Pan2SsPT_--ngsfmKjge-DtLg6AVHuKL_4Myi2_L1ii4AOXdLOStNdaceGWaN-vOv6KRVKm2NYijgz1y9Q0aQIByXUN9e5GOG2cyA3hKxVM9SBqQJhDPmf0IkdlZ1GiHA5Bg3AwOEBA9LV6IZ9SJik11VVF_OhH3cxwp0lGc56qvg2f9CJaH-btjW6WPopZWbRHINJC5S9rVeIe8_V5HEAnBOKWoLluYH4HGLr_w7yGGGlrdP6npg-opSgy0tozZU3O7Miv6SMwz4bdLsmm7kvjRG8S0TqcBBqZHoz0NFdkT-mBvAhOLVakScsesYd3mmsei1psO3ZIwggNUdbMHRw
     volumes:
       - ./etc:/etc/zilla

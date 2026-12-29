@@ -109,10 +109,33 @@ function create(message, user)
         artifacts: [],
         listeners: new Set(),
         configs: new Map(),
+        pushes: Promise.resolve(),
         user
     };
     tasks.set(id, task);
     return task;
+}
+
+async function notify(config, result)
+{
+    const headers = { "content-type": "application/a2a+json", "a2a-version": "1.0" };
+    if (config.token)
+    {
+        headers["x-a2a-notification-token"] = config.token;
+    }
+    if (config.authentication)
+    {
+        headers.authorization = `${config.authentication.scheme} ${config.authentication.credentials}`;
+    }
+    try
+    {
+        const response = await fetch(config.url, { method: "POST", headers, body: JSON.stringify(result) });
+        console.log(`push ${config.taskId} -> ${response.status}`);
+    }
+    catch (error)
+    {
+        console.log(`push ${config.taskId} failed: ${error.message}`);
+    }
 }
 
 function emit(task, result)
@@ -120,6 +143,10 @@ function emit(task, result)
     for (const listener of [...task.listeners])
     {
         listener(result);
+    }
+    for (const config of task.configs.values())
+    {
+        task.pushes = task.pushes.then(() => notify(config, result));
     }
 }
 
@@ -289,11 +316,6 @@ function subscribe(res, id, task)
     events(res, id, task);
 }
 
-function pushConfig(task, configId)
-{
-    return { id: configId, taskId: task.id, ...task.configs.get(configId) };
-}
-
 async function claimsOf(header)
 {
     const [head, payload, signature] = (/^Bearer (\S+)$/.exec(header ?? "")?.[1] ?? "").split(".");
@@ -377,17 +399,17 @@ async function route(req, res, body)
     }
     else if (method === "CreateTaskPushNotificationConfig")
     {
-        const created = params.configId ?? `cfg-${++seq}`;
-        task.configs.set(created, params.config ?? {});
-        json(res, id, pushConfig(task, created));
+        const config = { id: params.configId ?? `cfg-${++seq}`, taskId: task.id, ...params.config };
+        task.configs.set(config.id, config);
+        json(res, id, config);
     }
     else if (method === "GetTaskPushNotificationConfig")
     {
-        task.configs.has(configId) ? json(res, id, pushConfig(task, configId)) : notFound();
+        task.configs.has(configId) ? json(res, id, task.configs.get(configId)) : notFound();
     }
     else if (method === "ListTaskPushNotificationConfigs")
     {
-        json(res, id, { configs: [...task.configs.keys()].map(key => pushConfig(task, key)) });
+        json(res, id, { configs: [...task.configs.values()] });
     }
     else if (method === "DeleteTaskPushNotificationConfig")
     {
