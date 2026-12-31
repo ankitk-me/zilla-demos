@@ -25,7 +25,7 @@ services:
       TEAMS_APP_SECRET: ${TEAMS_APP_SECRET:-unset}
       TEAMS_TENANT_ID: ${TEAMS_TENANT_ID:-unset}
       WEATHER_APP_ID: ${WEATHER_APP_ID:-unset}
-      A2A_CARD_CACHE_JWT: eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6ImV4YW1wbGUifQ.eyJhdWQiOiJodHRwczovL2FwaS5leGFtcGxlLmNvbSIsImV4cCI6NDEwMjQ0NDgwMCwiaXNzIjoiaHR0cHM6Ly9hdXRoLmV4YW1wbGUuY29tIiwic2NvcGUiOiJhZ2VudHM6d2VhdGhlciBhZ2VudHM6ZmxpZ2h0cyBhZ2VudHM6aG90ZWxzIiwic3ViIjoiemlsbGEtY2FyZC1jYWNoZSJ9.Pan2SsPT_--ngsfmKjge-DtLg6AVHuKL_4Myi2_L1ii4AOXdLOStNdaceGWaN-vOv6KRVKm2NYijgz1y9Q0aQIByXUN9e5GOG2cyA3hKxVM9SBqQJhDPmf0IkdlZ1GiHA5Bg3AwOEBA9LV6IZ9SJik11VVF_OhH3cxwp0lGc56qvg2f9CJaH-btjW6WPopZWbRHINJC5S9rVeIe8_V5HEAnBOKWoLluYH4HGLr_w7yGGGlrdP6npg-opSgy0tozZU3O7Miv6SMwz4bdLsmm7kvjRG8S0TqcBBqZHoz0NFdkT-mBvAhOLVakScsesYd3mmsei1psO3ZIwggNUdbMHRw
+      A2A_CARD_CACHE_JWT: ${A2A_CARD_CACHE_JWT:?copy .env.example to .env}
     volumes:
       - ./etc:/etc/zilla
     command: start -v -e

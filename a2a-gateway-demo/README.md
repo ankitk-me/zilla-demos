@@ -32,8 +32,13 @@ The gateway runs on Zilla Plus, which can also serve the weather agent as a [Sla
 
 ## Setup
 
-On an arm64 host, such as an Apple silicon Mac, copy `.env.example` to `.env` and uncomment
-`TEI_VERSION=cpu-arm64-1.9`. Then start the stack:
+Copy `.env.example` to `.env`:
+
+```bash
+cp .env.example .env
+```
+
+On an arm64 host, such as an Apple silicon Mac, uncomment `TEI_VERSION=cpu-arm64-1.9` in `.env`. Then start the stack:
 
 ```bash
 docker compose up -d --build --wait
