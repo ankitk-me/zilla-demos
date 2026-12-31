@@ -2,22 +2,25 @@
 
 Plan a trip with three [A2A](https://a2a-protocol.org) agents behind one Zilla endpoint. Zilla checks each caller's
 token, routes by agent, answers discovery, delivers push notifications to webhooks, and serves the same agents to
-AG-UI frontends.
+people through AG-UI frontends, Slack and Microsoft Teams.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".assets/a2a_demo_flow.png">
-  <img src=".assets/a2a_demo_flow_light.png" alt="Clients and AG-UI frontends call Zilla on ports 7118 and 7117, which routes to the weather and flights agents, serves the hotels REST API as an agent, answers discovery, and posts push notifications to the webhook">
+  <img src=".assets/a2a_demo_flow_light.png" alt="AG-UI frontends, Slack and Teams reach the public namespace on ports 7117 and 7119, which routes to the A2A gateway in the internal namespace on port 7118, in front of the hotels, weather and flights agents">
 </picture>
+
+`etc/zilla.yaml` has two namespaces. `internal` is for agents: the A2A endpoint, discovery, push and the agents
+themselves. `public` is for people: the AG-UI, Slack and Teams bindings, which route to bindings in `internal`.
 
 - **weather** is an A2A agent over HTTP. It streams forecasts from the weather REST API, and runs a long rain-alert
   task when asked to alert you.
 - **flights** is an A2A agent over HTTP that books seats on flights and lists your bookings.
-- **hotels** has no agent code. Zilla serves it from `etc/specs/hotels.openapi.yaml`, matching each message to an
-  operation with a local embedding model and asking for any missing input.
+- **hotels** is a REST API with no A2A-specific code. Zilla serves it from `etc/specs/hotels.openapi.yaml`, matching
+  each message to an operation with a local embedding model and asking for any missing input.
 - **discovery** is answered by Zilla itself, ranking the cached agent cards against a query.
 
-Every call carries a JWT, and Zilla checks the `agents:*` scope for each agent on both ports. The agents are small
-scripts with no model behind them, so the demo needs no API keys.
+Every A2A and AG-UI call carries a JWT, and Zilla checks the `agents:*` scope for each agent on both ports. The agents
+are small scripts with no model behind them, so the demo needs no API keys.
 
 The gateway runs on Zilla Plus, which can also serve the weather agent as a [Slack app](#add-slack) and as a
 [Microsoft Teams bot](#add-microsoft-teams).
@@ -86,7 +89,7 @@ Open the Gradio app. The **Caller token** at the top is minted by the app from `
    `interrupt`. Choose **Resume** with `{"city": "Paris"}` to continue it.
 8. **Switch tokens.** Choose **Partner (weather only)**. `weather` still answers, `flights` and `hotels` are refused
    with `403 insufficient_scope`, and **Agent Cards** shows only the `weather` card. Choose **No token** and every
-   message is refused with `401`.
+   message is refused, with `401` on the A2A port and `403` on the AG-UI port.
 9. **Watch it in Grafana.** Open Grafana for requests and latency per agent, task outcomes, refused or failed
    requests, push registrations, canceled tasks, and every A2A operation.
 
@@ -146,7 +149,7 @@ into the conversation as it arrives. Add your credentials for Slack, Teams, or b
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".assets/slack_flow.png">
-  <img src=".assets/slack_flow_light.png" alt="Slack sends a signed event through the tunnel to Zilla Plus on port 7119, where slack-a2a hands it to the a2a client and on to the weather agent">
+  <img src=".assets/slack_flow_light.png" alt="Slack sends a signed event through the tunnel to Zilla Plus on port 7119, where slack-a2a in the public namespace hands it to the a2a proxy and client in the internal namespace, and on to the weather agent">
 </picture>
 
 ### Give Zilla a public URL
@@ -180,7 +183,7 @@ fixed domain, so the URLs you set in Slack and Azure stay valid when you restart
    ```text
    SLACK_BOT_TOKEN=xoxb-...
    SLACK_SIGNING_SECRET=<signing secret>
-   SLACK_TEAM_ID=T...
+   SLACK_WORKSPACE_ID=T...
    ```
 
 5. Recreate the `zilla` service so it reads the new values:
@@ -275,7 +278,7 @@ In a group chat or a channel, mention the app with the same question.
 
 | File | What it holds |
 | --- | --- |
-| `etc/zilla.yaml` | The A2A and AG-UI servers, the agent routes, push, the guards, metrics, and the Slack and Teams bindings |
+| `etc/zilla.yaml` | The `internal` namespace, with the A2A server, agent routes, push and metrics, and the `public` namespace, with the AG-UI, Slack and Teams bindings |
 | `etc/specs/hotels.openapi.yaml` | The hotels REST API, served as the `hotels` agent |
 | `agents/server.mjs` | The `weather` and `flights` agents, configured in `compose.yaml` |
 | `webhook/server.mjs` | The webhook that receives push notifications |

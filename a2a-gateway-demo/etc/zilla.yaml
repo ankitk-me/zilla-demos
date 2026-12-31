@@ -1,5 +1,5 @@
 ---
-name: a2a-gateway
+name: internal
 guards:
   authn_jwt:
     type: jwt
@@ -12,34 +12,14 @@ guards:
           e: AQAB
           alg: RS256
           kid: example
-  authn_sso:
-    type: azure-ad
-    options:
-      issuer: ${{env.TEAMS_TENANT_ID}}
-      audience: ${{env.TEAMS_APP_ID}}
-  slack_bot:
-    type: inline
-    options:
-      credentials: ${{env.SLACK_BOT_TOKEN}}
-  teams_connector:
-    type: oauth
-    store: chat_store
-    options:
-      grant: client-credentials
-      endpoint: https://login.microsoftonline.com/${{env.TEAMS_TENANT_ID}}/oauth2/v2.0/token
-      scope: https://api.botframework.com/.default
-      client-authentication: client-secret-post
-      credentials:
-        client-id: ${{env.TEAMS_APP_ID}}
-        client-secret: ${{env.TEAMS_APP_SECRET}}
   weather_obo:
     type: oauth
-    store: chat_store
+    store: token_store
     options:
       grant: jwt-bearer
       endpoint: https://login.microsoftonline.com/${{env.TEAMS_TENANT_ID}}/oauth2/v2.0/token
       scope: api://${{env.WEATHER_APP_ID}}/access_as_user
-      via: "${guarded['authn_sso'].credentials}"
+      via: "${guarded['public:authn_sso'].credentials}"
       client-authentication: client-secret-post
       credentials:
         client-id: ${{env.TEAMS_APP_ID}}
@@ -55,7 +35,7 @@ stores:
     type: memory
   agent_push_store:
     type: memory
-  chat_store:
+  token_store:
     type: memory
 catalogs:
   spec_catalog:
@@ -80,20 +60,9 @@ bindings:
       host: 0.0.0.0
       port:
         - 7118
-        - 7117
-        - 7119
-    routes:
-      - when:
-          - port: 7118
-        exit: north_http_server_a2a
-      - when:
-          - port: 7117
-        exit: north_http_server_agui
-      - when:
-          - port: 7119
-        exit: north_http_server_chat
+    exit: north_http_server
 
-  north_http_server_a2a:
+  north_http_server:
     type: http
     kind: server
     options:
@@ -105,6 +74,7 @@ bindings:
             headers:
               authorization: Bearer {credentials}
     exit: north_a2a_server
+
   north_a2a_server:
     type: a2a
     kind: server
@@ -125,48 +95,6 @@ bindings:
       metrics:
         - a2a.*
     exit: north_a2a_proxy
-
-  north_http_server_agui:
-    type: http
-    kind: server
-    options:
-      access-control:
-        policy: cross-origin
-      authorization:
-        authn_jwt:
-          credentials:
-            headers:
-              authorization: Bearer {credentials}
-    exit: north_agui_server
-  north_agui_server:
-    type: agui
-    kind: server
-    options:
-      authorization:
-        authn_jwt:
-          credentials: "Bearer {credentials}"
-    routes:
-      - when:
-          - path: /agents/weather
-        with:
-          agent: weather
-        guarded:
-          authn_jwt:
-            - agents:weather
-        exit: north_agui_a2a_proxy
-      - when:
-          - path: /agents/hotels
-        with:
-          agent: hotels
-        guarded:
-          authn_jwt:
-            - agents:hotels
-        exit: north_agui_a2a_proxy
-  north_agui_a2a_proxy:
-    type: agui-a2a
-    kind: proxy
-    routes:
-      - exit: north_a2a_proxy
 
   north_a2a_proxy:
     type: a2a
@@ -208,6 +136,17 @@ bindings:
           authn_jwt:
             - agents:hotels
         exit: south_a2a_openapi_hotels
+
+  north_a2a_chat_proxy:
+    type: a2a
+    kind: proxy
+    routes:
+      - when:
+          - agent: weather
+        exit: south_a2a_client_slack
+      - when:
+          - agent: weather-entra
+        exit: south_a2a_client_teams
 
   south_a2a_client_weather:
     type: a2a
@@ -259,59 +198,18 @@ bindings:
           spec: hotels
         exit: sys:http_client
 
-  north_http_server_chat:
-    type: http
-    kind: server
-    routes:
-      - when:
-          - headers:
-              :path: /slack/events
-        exit: north_slack_server
-      - when:
-          - headers:
-              :path: /api/messages
-        exit: north_teams_server
-  north_slack_server:
-    type: slack-a2a
-    kind: server
-    options:
-      workspace: ${{env.SLACK_TEAM_ID}}
-      signing:
-        secret: ${{env.SLACK_SIGNING_SECRET}}
-      connector:
-        exit: sys:http_client
-        authorization:
-          slack_bot:
-            credentials: "Bearer {credentials}"
-      store: chat_store
-    exit: south_a2a_client_slack
   south_a2a_client_slack:
     type: a2a
     kind: client
     options:
-      server: http://weather-agent:8080/a2a/weather
+      server: http://weather-agent:8080/a2a
     exit: sys:http_client
-  north_teams_server:
-    type: msft-teams-a2a
-    kind: server
-    options:
-      application:
-        identifier: api://botid-${{env.TEAMS_APP_ID}}
-        authorization:
-          authn_sso:
-            credentials: "{credentials}"
-      connector:
-        exit: sys:http_client
-        authorization:
-          teams_connector:
-            credentials: "Bearer {credentials}"
-      store: chat_store
-    exit: south_a2a_client_teams
+
   south_a2a_client_teams:
     type: a2a
     kind: client
     options:
-      server: http://weather-agent-entra:8080/a2a/weather
+      server: http://weather-agent-entra:8080/a2a
       authorization:
         weather_obo:
           credentials: "Bearer {credentials}"
@@ -325,6 +223,7 @@ bindings:
       port:
         - 7128
     exit: south_http_server_push
+
   south_http_server_push:
     type: http
     kind: server
@@ -339,6 +238,7 @@ bindings:
     type: http
     kind: client
     exit: south_tcp_client_push
+
   south_tcp_client_push:
     type: tcp
     kind: client
@@ -368,3 +268,140 @@ telemetry:
           - scheme: http
             port: 7190
             path: /metrics
+---
+name: public
+guards:
+  authn_sso:
+    type: azure-ad
+    options:
+      issuer: ${{env.TEAMS_TENANT_ID}}
+      audience: ${{env.TEAMS_APP_ID}}
+  slack_bot:
+    type: inline
+    options:
+      credentials: ${{env.SLACK_BOT_TOKEN}}
+  teams_connector:
+    type: oauth
+    store: chat_store
+    options:
+      grant: client-credentials
+      endpoint: https://login.microsoftonline.com/${{env.TEAMS_TENANT_ID}}/oauth2/v2.0/token
+      scope: https://api.botframework.com/.default
+      client-authentication: client-secret-post
+      credentials:
+        client-id: ${{env.TEAMS_APP_ID}}
+        client-secret: ${{env.TEAMS_APP_SECRET}}
+stores:
+  chat_store:
+    type: memory
+bindings:
+  north_tcp_server:
+    type: tcp
+    kind: server
+    options:
+      host: 0.0.0.0
+      port:
+        - 7117
+        - 7119
+    routes:
+      - when:
+          - port: 7117
+        exit: north_http_server_agui
+      - when:
+          - port: 7119
+        exit: north_http_server_chat
+
+  north_http_server_agui:
+    type: http
+    kind: server
+    options:
+      access-control:
+        policy: cross-origin
+      authorization:
+        internal:authn_jwt:
+          credentials:
+            headers:
+              authorization: Bearer {credentials}
+    exit: north_agui_server
+
+  north_agui_server:
+    type: agui
+    kind: server
+    routes:
+      - when:
+          - path: /agents/weather
+        with:
+          agent: weather
+        guarded:
+          internal:authn_jwt:
+            - agents:weather
+        exit: north_agui_a2a_proxy
+      - when:
+          - path: /agents/hotels
+        with:
+          agent: hotels
+        guarded:
+          internal:authn_jwt:
+            - agents:hotels
+        exit: north_agui_a2a_proxy
+
+  north_agui_a2a_proxy:
+    type: agui-a2a
+    kind: proxy
+    routes:
+      - exit: internal:north_a2a_proxy
+
+  north_http_server_chat:
+    type: http
+    kind: server
+    routes:
+      - when:
+          - headers:
+              :path: /slack/events
+        exit: north_slack_server
+      - when:
+          - headers:
+              :path: /api/messages
+        exit: north_teams_server
+
+  north_slack_server:
+    type: slack-a2a
+    kind: server
+    options:
+      workspace: ${{env.SLACK_WORKSPACE_ID}}
+      signing:
+        secret: ${{env.SLACK_SIGNING_SECRET}}
+      connector:
+        exit: sys:http_client
+        authorization:
+          slack_bot:
+            credentials: "Bearer {credentials}"
+      store: chat_store
+    routes:
+      - exit: internal:north_a2a_chat_proxy
+        with:
+          agent: weather
+
+  north_teams_server:
+    type: msft-teams-a2a
+    kind: server
+    options:
+      application:
+        identifier: api://botid-${{env.TEAMS_APP_ID}}
+        authorization:
+          authn_sso:
+            credentials: "{credentials}"
+      connector:
+        exit: sys:http_client
+        authorization:
+          teams_connector:
+            credentials: "Bearer {credentials}"
+      store: chat_store
+    routes:
+      - exit: internal:north_a2a_chat_proxy
+        with:
+          agent: weather-entra
+telemetry:
+  exporters:
+    stdout_logs_exporter:
+      type: stdout

@@ -1,7 +1,7 @@
 name: a2a-gateway-demo
 services:
   zilla:
-    image: ghcr.io/aklivity/zilla-plus:${ZILLA_VERSION:-2.4.0-rc3}
+    image: ghcr.io/aklivity/zilla-plus:${ZILLA_VERSION:-2.4.0-rc6}
     restart: unless-stopped
     hostname: zilla.examples.dev
     ports:
@@ -20,7 +20,7 @@ services:
       ZILLA_PLUS_LICENSE_KEY: ${ZILLA_PLUS_LICENSE_KEY:-evaluation}
       SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:-unset}
       SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-unset}
-      SLACK_TEAM_ID: ${SLACK_TEAM_ID:-unset}
+      SLACK_WORKSPACE_ID: ${SLACK_WORKSPACE_ID:-unset}
       TEAMS_APP_ID: ${TEAMS_APP_ID:-unset}
       TEAMS_APP_SECRET: ${TEAMS_APP_SECRET:-unset}
       TEAMS_TENANT_ID: ${TEAMS_TENANT_ID:-unset}
@@ -74,7 +74,7 @@ services:
     command: ["node", "server.mjs"]
     environment:
       PORT: "8080"
-      AGENT_SLUG: weather
+      AGENT_SLUG: weather-entra
       AGENT_NAME: Weather Agent
       AGENT_DESCRIPTION: Answers questions about the weather forecast in a city
       SKILL_NAME: Weather forecast
@@ -82,7 +82,7 @@ services:
       SKILL_TAGS: weather,forecast
       SKILL_EXAMPLES: What is the weather in Paris on Saturday?
       WEATHER_API: http://weather-api:4010
-      AGENT_URL: http://weather-agent-entra:8080/a2a/weather
+      AGENT_URL: http://weather-agent-entra:8080/a2a/weather-entra
       JWKS_URL: https://login.microsoftonline.com/${TEAMS_TENANT_ID:-}/discovery/v2.0/keys
       ISSUER: https://login.microsoftonline.com/${TEAMS_TENANT_ID:-}/v2.0
       AUDIENCE: ${WEATHER_APP_ID:-}
